@@ -8,6 +8,7 @@
     ghostty.terminfo
     git
     helix
+    hyperfine
     jq
     just
     # Use unstable mise for more up to date package lists.
