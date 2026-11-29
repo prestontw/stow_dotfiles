@@ -1,5 +1,5 @@
 # After editing this file, run `just apply` on the host.
-{ pkgs, ... }:
+{ pkgs, pkgs-unstable, ... }:
 {
   # Program modules below add their own packages; list other tools here.
   environment.systemPackages = with pkgs; [
@@ -10,7 +10,8 @@
     helix
     jq
     just
-    mise
+    # Use unstable mise for more up to date package lists.
+    pkgs-unstable.mise
     nil
     nixpkgs-fmt
     nodejs_24

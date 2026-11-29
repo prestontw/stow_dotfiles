@@ -4,6 +4,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     nixos-lima = {
       url = "github:nixos-lima/nixos-lima/master";
@@ -12,13 +13,19 @@
   };
 
   outputs =
-    { nixpkgs, nixos-lima, ... }:
+    {
+      nixpkgs,
+      nixpkgs-unstable,
+      nixos-lima,
+      ...
+    }:
     let
       system = "aarch64-linux";
     in
     {
       nixosConfigurations.nix-dev = nixpkgs.lib.nixosSystem {
         inherit system;
+        specialArgs.pkgs-unstable = nixpkgs-unstable.legacyPackages.${system};
         modules = [
           nixos-lima.nixosModules.lima
           ./nixos-lima-config.nix
