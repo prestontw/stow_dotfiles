@@ -54,6 +54,7 @@ apply instance_name=instance:
     trap - EXIT
 
     restart_vm() {
+      limactl shell "$instance_name" -- sync
       limactl stop "$instance_name"
       limactl edit "$instance_name" \
         --set '.user.shell = "/run/current-system/sw/bin/fish"'
