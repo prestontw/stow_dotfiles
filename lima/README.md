@@ -27,9 +27,7 @@ ls /dev/dri               # expect renderD128
 vulkaninfo --summary      # expect a "Virtio-GPU Venus" device, not only llvmpipe
 ```
 
-If only `llvmpipe` shows up, NixOS's stock Mesa may be missing the libkrun patches that Lima's Fedora instructions install from the `slp/mesa-libkrun-vulkan` COPR.
-
-Headless Chromium does not use the GPU by default; pass flags such as `--use-angle=vulkan --enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan --ignore-gpu-blocklist` and check `chrome://gpu`.
+Headless Chromium needs extra flags to use it; see [GPU-accelerated Chromium](#gpu-accelerated-chromium).
 
 Under krunkit, `writable: false` on a virtiofs mount is not enforced (the guest can remount it writable), so git repos are not mounted.
 Push them into the VM over ssh and fetch changes back out:
@@ -52,6 +50,45 @@ mounts:
     mountPoint: "/home/{{.User}}.guest/.dotfiles"
     writable: false
 ```
+
+### GPU-accelerated Chromium
+
+`packages.nix` patches Mesa's Venus driver with the files in `mesa/`, so the first `just apply` after a Mesa change builds Mesa from source in the VM.
+
+- `venus-blob-alignment.patch` rounds GPU memory to the host's 16K pages; without it `vulkaninfo` fails with `ERROR_OUT_OF_HOST_MEMORY`.
+  It is upstream from Mesa 26.3 (commit `4cf0989083d`), so drop it once nixpkgs ships that.
+- `venus-force-swapchain.patch` (`VN_FORCE_SWAPCHAIN=1`) advertises `VK_KHR_swapchain`, which ANGLE requires even when rendering offscreen.
+  Presenting to a window still does not work.
+- `venus-fake-provoking-vertex.patch` (`VN_FAKE_PROVOKING_VERTEX=1`) advertises `VK_EXT_provoking_vertex`, without which ANGLE won't offer the GLES 3.0 that Chromium needs.
+  Flat-shaded varyings take the first vertex's value instead of the last's.
+
+Launch Chromium with this environment and these flags, for example in a Playwright config:
+
+```ts
+launchOptions: {
+  args: [
+    '--use-gl=angle',
+    '--use-angle=vulkan',
+    '--ignore-gpu-blocklist',
+    '--disable-angle-features=enableMultisampledRenderToTexture',
+  ],
+  env: { ...process.env, VN_FORCE_SWAPCHAIN: '1', VN_FAKE_PROVOKING_VERTEX: '1', VN_PERF: 'no_multi_ring' },
+},
+```
+
+- `--disable-angle-features=enableMultisampledRenderToTexture` keeps krunkit from crashing.
+  ANGLE emulates multisampled render-to-texture on this driver (it never does on SwiftShader); on Venus the emulation's images fail to allocate (`Internal Vulkan error (-8)`), ANGLE then builds a pipeline for a subpass the render pass lacks, and MoltenVK reads past its subpass array and takes the VM down.
+  Without the feature ANGLE uses plain MSAA renderbuffers, as on SwiftShader.
+- `VN_PERF=no_multi_ring` keeps each browser on one decode thread in the host renderer, whose handle lookups don't take the lock that adding handles does. It is a precaution: the crash above happens without it.
+- Don't enable Chromium's own Vulkan features (`--enable-features=Vulkan,...`): its GPU process segfaults on Venus.
+
+`chrome://gpu` and the WebGL renderer string should then name `Virtio-GPU Venus (Apple M1 Pro)`.
+On wingspan-ui this cut a screenshot from about 745 ms to 217 ms and both browser suites from 71 minutes to 12.
+GPU screenshots are identical from run to run but differ from SwiftShader's, so baselines need re-approving after switching.
+
+If the VM stops abruptly, krunkit probably crashed.
+Look on the Mac for `~/Library/Logs/DiagnosticReports/krunkit-*.ips`; a faulting thread named `vkr-ring-*` with MoltenVK frames means the GPU path.
+To find the API misuse behind such a crash, run the browser under the Khronos validation layer (`nix build nixpkgs#vulkan-validation-layers`, then `VK_ADD_LAYER_PATH=<out>/share/vulkan/explicit_layer.d VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation`), and write its log through `dd oflag=sync`: the guest loses unflushed writes when krunkit dies.
 
 ### VM creation
 

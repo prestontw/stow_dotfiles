@@ -2,7 +2,7 @@ set dotenv-load := false
 
 instance := env_var_or_default("LIMA_INSTANCE", "nix-dev")
 guest_staging := "/tmp/nixos-lima-config"
-config_files := "flake.nix flake.lock nixos-lima-config.nix packages.nix"
+config_files := "flake.nix flake.lock nixos-lima-config.nix packages.nix mesa"
 
 # Show the available VM workflows.
 _default:
@@ -30,7 +30,7 @@ apply instance_name=instance:
 
     sources=()
     for file in "${config_files[@]}"; do
-      if [[ ! -f "$file" ]]; then
+      if [[ ! -e "$file" ]]; then
         echo "error: missing $PWD/$file" >&2
         exit 1
       fi
@@ -44,7 +44,7 @@ apply instance_name=instance:
 
     limactl shell "$instance_name" -- rm -rf "$guest_staging"
     limactl shell "$instance_name" -- mkdir -p "$guest_staging"
-    limactl copy "${sources[@]}" "$instance_name:$guest_staging/"
+    limactl copy -r "${sources[@]}" "$instance_name:$guest_staging/"
 
     limactl shell "$instance_name" -- sudo rm -rf /etc/nixos
     limactl shell "$instance_name" -- sudo cp -R "$guest_staging" /etc/nixos

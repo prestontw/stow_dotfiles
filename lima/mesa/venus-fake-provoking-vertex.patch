@@ -1,0 +1,65 @@
+Subject: venus: VN_FAKE_PROVOKING_VERTEX for ANGLE GLES 3.0 on
+ MoltenVK hosts
+
+ANGLE only offers GLES 3.0, which Chromium needs, when the device has
+VK_EXT_provoking_vertex; MoltenVK lacks it. With VN_FAKE_PROVOKING_VERTEX=1
+Venus advertises the extension and strips its structs before they reach the
+host. Flat-shaded varyings then use the first vertex instead of the last.
+
+---
+ src/virtio/vulkan/vn_device.c          |  5 +++++
+ src/virtio/vulkan/vn_physical_device.c | 18 ++++++++++++++++++
+ 2 files changed, 23 insertions(+)
+
+diff --git a/src/virtio/vulkan/vn_device.c b/src/virtio/vulkan/vn_device.c
+index b0ee997..d5fed82 100644
+--- a/src/virtio/vulkan/vn_device.c
++++ b/src/virtio/vulkan/vn_device.c
+@@ -370,6 +370,11 @@ vn_device_fix_create_info(const struct vn_device *dev,
+       block_exts[block_count++] = VK_EXT_PCI_BUS_INFO_EXTENSION_NAME;
+    }
+ 
++   if (app_exts->EXT_provoking_vertex && !renderer_exts->EXT_provoking_vertex) {
++      /* see vn_physical_device_get_native_extensions */
++      block_exts[block_count++] = VK_EXT_PROVOKING_VERTEX_EXTENSION_NAME;
++   }
++
+    assert(extra_count <= ARRAY_SIZE(extra_exts));
+    assert(block_count <= ARRAY_SIZE(block_exts));
+ 
+diff --git a/src/virtio/vulkan/vn_physical_device.c b/src/virtio/vulkan/vn_physical_device.c
+index 58481c3..f4b0ce1 100644
+--- a/src/virtio/vulkan/vn_physical_device.c
++++ b/src/virtio/vulkan/vn_physical_device.c
+@@ -427,6 +427,10 @@ vn_physical_device_init_features(struct vn_physical_device *physical_dev)
+    struct vk_features *feats = &physical_dev->base.vk.supported_features;
+    vk_set_physical_device_features(feats, &feats2);
+ 
++   /* see vn_physical_device_get_native_extensions */
++   if (supported_exts->EXT_provoking_vertex && !exts->EXT_provoking_vertex)
++      feats->provokingVertexLast = true;
++
+    /* Enable features for extensions natively implemented in Venus driver.
+     * See vn_physical_device_get_native_extensions.
+     */
+@@ -1249,6 +1253,20 @@ vn_physical_device_get_native_extensions(
+       renderer_exts->EXT_pci_bus_info;
+ #endif /* VN_USE_WSI_PLATFORM */
+ 
++   /* MoltenVK hosts lack VK_EXT_provoking_vertex, which ANGLE requires for
++    * GLES 3.0.  The faked extension keeps the host's first-vertex convention,
++    * so flat varyings that differ within a primitive take the wrong value.
++    */
++   if (!renderer_exts->EXT_provoking_vertex &&
++       debug_get_bool_option("VN_FAKE_PROVOKING_VERTEX", false)) {
++      exts->EXT_provoking_vertex = true;
++      /* Drop the extension's structs from every command sent to the host,
++       * whose driver may reject provokingVertexLast at device creation.
++       */
++      BITSET_CLEAR(_vn_cs_renderer_protocol_info.extension_bitset,
++                   255 /* VK_EXT_provoking_vertex */);
++   }
++
+    /* Use common implementation but enable only when the renderer supports
+     * VK_KHR_acceleration_structure because VK_KHR_deferred_host_operations is
+     * not passthrough from the renderer side.

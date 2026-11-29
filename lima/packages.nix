@@ -27,6 +27,15 @@
   # Mesa, including the Venus Vulkan driver krunkit uses to reach the host GPU
   # and Zink for OpenGL on top of it.
   hardware.graphics.enable = true;
+  # Patched so Venus works on 16K-page hosts and Chromium's ANGLE can run on it;
+  # see "GPU-accelerated Chromium" in README.md. Mesa builds from source in the VM.
+  hardware.graphics.package = pkgs.mesa.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ./mesa/venus-blob-alignment.patch
+      ./mesa/venus-force-swapchain.patch
+      ./mesa/venus-fake-provoking-vertex.patch
+    ];
+  });
 
   # Upstream binaries installed by mise use the conventional Linux loader.
   programs.nix-ld.enable = true;

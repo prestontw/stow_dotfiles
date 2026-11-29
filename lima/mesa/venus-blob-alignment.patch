@@ -1,0 +1,120 @@
+Subject: venus: honor VIRTGPU_PARAM_BLOB_ALIGNMENT
+
+krunkit on Apple Silicon has 16K host pages, and its guest kernel rejects
+RESOURCE_CREATE_BLOB sizes that are not a multiple of 16K. Venus rounded
+blobs to 4K, so vkCreateInstance failed with ERROR_OUT_OF_HOST_MEMORY.
+Read the alignment from the kernel (param 9 in libkrunfw's kernel) and
+round blobs, and the host allocations behind them, up to it.
+
+---
+ src/virtio/vulkan/vn_device_memory.c    | 11 +++++++++++
+ src/virtio/vulkan/vn_renderer.h         |  3 +++
+ src/virtio/vulkan/vn_renderer_virtgpu.c | 24 ++++++++++++++++++++++++
+ 3 files changed, 38 insertions(+)
+
+diff --git a/src/virtio/vulkan/vn_device_memory.c b/src/virtio/vulkan/vn_device_memory.c
+index 213830a..0945f5b 100644
+--- a/src/virtio/vulkan/vn_device_memory.c
++++ b/src/virtio/vulkan/vn_device_memory.c
+@@ -298,6 +298,17 @@ vn_device_memory_alloc(struct vn_device *dev,
+ 
+    const VkExternalMemoryHandleTypeFlagBits renderer_handle_type =
+       dev->physical_device->external_memory.renderer_handle_type;
++   /* The host allocation must cover the whole blob mapped over it. */
++   VkMemoryAllocateInfo aligned_info;
++   const uint64_t blob_alignment = dev->renderer->info.blob_alignment;
++   if (blob_alignment > 4096 &&
++       alloc_info->allocationSize % blob_alignment) {
++      aligned_info = *alloc_info;
++      aligned_info.allocationSize =
++         align64(alloc_info->allocationSize, blob_alignment);
++      alloc_info = &aligned_info;
++   }
++
+    struct vn_device_memory_alloc_info local_info;
+    if (mem_vk->export_handle_types &&
+        mem_vk->export_handle_types != renderer_handle_type) {
+diff --git a/src/virtio/vulkan/vn_renderer.h b/src/virtio/vulkan/vn_renderer.h
+index 08f34df..5688f2a 100644
+--- a/src/virtio/vulkan/vn_renderer.h
++++ b/src/virtio/vulkan/vn_renderer.h
+@@ -64,6 +64,9 @@ struct vn_renderer_info {
+    bool has_implicit_fencing;
+    bool has_guest_vram;
+ 
++   /* blob sizes, and so host allocations that back blobs, round up to this */
++   uint64_t blob_alignment;
++
+    uint32_t max_timeline_count;
+ 
+    /* hw capset */
+diff --git a/src/virtio/vulkan/vn_renderer_virtgpu.c b/src/virtio/vulkan/vn_renderer_virtgpu.c
+index 978ab3c..ace05f8 100644
+--- a/src/virtio/vulkan/vn_renderer_virtgpu.c
++++ b/src/virtio/vulkan/vn_renderer_virtgpu.c
+@@ -32,6 +32,11 @@
+ #define VIRTGPU_PARAM_GUEST_VRAM 9
+ #endif
+ 
++#ifndef VIRTGPU_PARAM_BLOB_ALIGNMENT
++/* Device alignment for blob sizes, e.g. 16K when the host has 16K pages. */
++#define VIRTGPU_PARAM_BLOB_ALIGNMENT 9
++#endif
++
+ #ifndef VIRTGPU_BLOB_MEM_GUEST_VRAM
+ #define VIRTGPU_BLOB_MEM_GUEST_VRAM 0x0004
+ #endif
+@@ -117,6 +122,9 @@ struct virtgpu {
+    struct vn_renderer_shmem_cache shmem_cache;
+ 
+    bool supports_cross_device;
++
++   /* CREATE_BLOB sizes must be a multiple of this */
++   uint64_t blob_alignment;
+ };
+ 
+ #ifdef SIMULATE_SYNCOBJ
+@@ -647,6 +655,7 @@ virtgpu_ioctl_resource_create_blob(struct virtgpu *gpu,
+ #ifdef SIMULATE_BO_SIZE_FIX
+    blob_size = align64(blob_size, 4096);
+ #endif
++   blob_size = align64(blob_size, gpu->blob_alignment);
+ 
+    struct drm_virtgpu_resource_create_blob args = {
+       .blob_mem = blob_mem,
+@@ -1457,6 +1466,8 @@ virtgpu_init_renderer_info(struct virtgpu *gpu)
+ {
+    struct vn_renderer_info *info = &gpu->base.info;
+ 
++   info->blob_alignment = gpu->blob_alignment;
++
+    info->drm.props = (VkPhysicalDeviceDrmPropertiesEXT){
+       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT,
+       .hasPrimary = gpu->has_primary,
+@@ -1608,6 +1619,8 @@ virtgpu_init_capset(struct virtgpu *gpu)
+ static VkResult
+ virtgpu_init_params(struct virtgpu *gpu)
+ {
++   gpu->blob_alignment = 4096;
++
+    const uint64_t required_params[] = {
+       VIRTGPU_PARAM_3D_FEATURES,
+       VIRTGPU_PARAM_CAPSET_QUERY_FIX,
+@@ -1629,6 +1642,17 @@ virtgpu_init_params(struct virtgpu *gpu)
+    val = virtgpu_ioctl_getparam(gpu, VIRTGPU_PARAM_HOST_VISIBLE);
+    if (val) {
+       gpu->bo_blob_mem = VIRTGPU_BLOB_MEM_HOST3D;
++
++      /* Param 9 is also the downstream GUEST_VRAM param, so only trust it
++       * as an alignment when host-visible blobs are in use.  Kernels without
++       * the param return 0 and keep the 4K default.
++       */
++      const uint64_t align =
++         virtgpu_ioctl_getparam(gpu, VIRTGPU_PARAM_BLOB_ALIGNMENT);
++      if (align > gpu->blob_alignment && util_is_power_of_two_nonzero64(align))
++         gpu->blob_alignment = align;
++      if (VN_DEBUG(INIT))
++         vn_log(gpu->instance, "blob alignment %" PRIu64, gpu->blob_alignment);
+    } else {
+       val = virtgpu_ioctl_getparam(gpu, VIRTGPU_PARAM_GUEST_VRAM);
+       if (val) {
