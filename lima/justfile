@@ -5,7 +5,7 @@ guest_staging := "/tmp/nixos-lima-config"
 config_files := "flake.nix flake.lock nixos-lima-config.nix packages.nix"
 
 # Show the available VM workflows.
-default:
+_default:
     @just --list
 
 # Create and configure a new VM.
