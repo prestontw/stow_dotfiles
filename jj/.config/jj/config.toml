@@ -9,6 +9,9 @@ diff-formatter = ["difft", "--width=$width", "--color=always", "$left", "$right"
 [revset-aliases]
 'closest_pushable(to)' = 'heads(ancestors(to) & mutable() & ~description(exact:"") & (~empty() | merges()))' # keeping for `revsets.bookmark-advance-to`
 
+[revsets]
+bookmark-advance-to = "closest_pushable(@)"
+
 [template-aliases]
 'format_short_signature(signature)' = '''
 coalesce(signature.email().local(), email_placeholder)'''
