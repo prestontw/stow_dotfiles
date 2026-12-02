@@ -118,7 +118,10 @@ I tried using unstable nixpkgs to get the latest and greatest coding agents, but
 
 To try to get the latest and greatest agent harnesses earlier than nixpkgs, I download and manage them through `mise` (which I also like to use to manage language servers (or other tooling that Nix doesn't exactly have right for me, like when I tried to use [typeshare](https://github.com/1Password/typeshare) in a project and only Go was supported in nix's version)).
 
+Other tools, jj and Starship included, come from nixpkgs (`packages.nix`).
+
 To update tools managed by `mise`, edit either the files on the host and run `just update-mise-tools` or run `mise upgrade` from within the VM.
+`just update-mise-tools` (and so `just apply`) also uninstalls tools removed from `guest-mise.toml`.
 Note that you will need to edit the appropriate config file if there are version constraints for your tools: `guest-mise.toml` if running from the host; or the VM user's global mise config (normally `~/.config/mise/config.toml`) if already shell'ed into the VM.
 
 ### Recovering Codex after VM maintenance

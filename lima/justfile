@@ -71,9 +71,10 @@ apply instance_name=instance:
     restart_vm
     echo "NixOS is ready. Enter it with: just shell $instance_name"
 
-# Install/upgrade mise tools according to version constraints.
+# Install/upgrade mise tools according to version constraints, and remove tools
+# dropped from guest-mise.toml so their shims stop shadowing nixpkgs.
 update-mise-tools instance_name=instance: (_sync-mise-config instance_name)
-    limactl shell "{{ instance_name }}" -- sh -lc 'cd "$HOME" && mise upgrade && mise reshim'
+    limactl shell "{{ instance_name }}" -- sh -lc 'cd "$HOME" && mise upgrade && mise prune --tools --yes && mise reshim'
 
 [script]
 _sync-mise-config instance_name:

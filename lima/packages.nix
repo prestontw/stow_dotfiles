@@ -10,6 +10,8 @@
     helix
     hyperfine
     jq
+    # Ships fish completions, which fish picks up from the system profile.
+    jujutsu
     just
     # mise's bundled aqua registry must know the tools in guest-mise.toml;
     # 2026.5 (NixOS 26.05) lacked antigravity-cli, 2026.10 (26.11) has it.
@@ -51,15 +53,10 @@
     mise activate fish | source
     # Keep Atuin reading the user config managed by Stow.
     atuin init fish | source
-    # mise installs jj without the shell completions nixpkgs used to provide.
-    if command -q jj
-      COMPLETE=fish jj | source
-    end
-    
-    if test "$TERM" != dumb; and command -q starship
-      starship init fish | source
-    end
   '';
+  # Installs starship and starts it in interactive shells, except in dumb
+  # terminals. It reads ~/.config/starship.toml when that exists.
+  programs.starship.enable = true;
   programs.direnv.enable = true;
 
   # Shims also make the agents available to non-interactive SSH commands.
