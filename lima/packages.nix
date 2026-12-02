@@ -51,7 +51,7 @@
   programs.fish.enable = true;
   programs.fish.interactiveShellInit = ''
     mise activate fish | source
-    # Keep Atuin reading the user config managed by Stow.
+    # Atuin reads the config that home.nix writes.
     atuin init fish | source
   '';
   # Installs starship and starts it in interactive shells, except in dumb
@@ -65,7 +65,7 @@
   '';
 
   # limactl shell forwards TERM with its pseudo-terminal, but not COLORTERM.
-  # Declare the VM's true-color support so Helix uses its full default theme.
+  # Declare the VM's true-color support so Helix shows its theme in full color.
   environment.sessionVariables = {
     COLORTERM = "truecolor";
     EDITOR = "hx";

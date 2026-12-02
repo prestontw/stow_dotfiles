@@ -11,12 +11,25 @@
       # Only nixos-lima's dev shells use this; don't lock a second nixpkgs for it.
       inputs.nixpkgs-unstable.follows = "nixpkgs";
     };
+
+    # Keep this release branch in step with nixpkgs.
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { nixpkgs, nixos-lima, ... }:
+    {
+      nixpkgs,
+      nixos-lima,
+      home-manager,
+      ...
+    }:
     let
       system = "aarch64-linux";
+      # Lima names the guest user after the host user.
+      user = "preston";
     in
     {
       nixosConfigurations.nix-dev = nixpkgs.lib.nixosSystem {
@@ -27,5 +40,23 @@
           ./packages.nix
         ];
       };
+
+      # Lima creates its user at boot, outside NixOS, so Home Manager runs
+      # standalone as that user instead of as a NixOS module.
+      # `home-manager switch` picks this configuration by $USER.
+      homeConfigurations.${user} = home-manager.lib.homeManagerConfiguration {
+        pkgs = nixpkgs.legacyPackages.${system};
+        modules = [
+          {
+            home.username = user;
+            home.homeDirectory = "/home/${user}.guest";
+          }
+          ./home.nix
+        ];
+      };
+
+      # The locked Home Manager CLI, for `nix run /etc/nixos#home-manager`
+      # before the first activation puts one on PATH.
+      packages.${system}.home-manager = home-manager.packages.${system}.home-manager;
     };
 }

@@ -2,7 +2,7 @@ set dotenv-load := false
 
 instance := env_var_or_default("LIMA_INSTANCE", "nix-dev")
 guest_staging := "/tmp/nixos-lima-config"
-config_files := "flake.nix flake.lock nixos-lima-config.nix packages.nix mesa"
+config_files := "flake.nix flake.lock home.nix nixos-lima-config.nix packages.nix mesa"
 
 # Show the available VM workflows.
 _default:
@@ -13,9 +13,41 @@ create instance_name=instance:
     limactl start --yes --name "{{ instance_name }}" ./nixos.yaml
     just apply "{{ instance_name }}"
 
-# Copy the NixOS configuration into an existing VM and activate it on a reboot.
+# Copy the configuration into an existing VM; activate home.nix now and NixOS on a reboot.
 [script]
-apply instance_name=instance:
+apply instance_name=instance: (_install-config instance_name)
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    instance_name="{{ instance_name }}"
+
+    limactl shell "$instance_name" -- sudo nixos-rebuild boot \
+      --flake "/etc/nixos#nix-dev"
+    just _switch-home "$instance_name"
+
+    restart_vm() {
+      limactl shell "$instance_name" -- sync
+      limactl stop "$instance_name"
+      limactl edit "$instance_name" \
+        --set '.user.shell = "/run/current-system/sw/bin/fish"'
+      limactl start "$instance_name"
+    }
+
+    # The base image needs an initial boot into our configuration to get mise.
+    if ! limactl shell "$instance_name" -- sh -lc 'command -v mise >/dev/null'; then
+      restart_vm
+    fi
+
+    # Restart after upgrades so agents reconnect to the current installation.
+    just update-mise-tools "$instance_name"
+    restart_vm
+    echo "NixOS is ready. Enter it with: just shell $instance_name"
+
+# Copy the configuration into an existing VM and activate only home.nix, without a restart.
+home instance_name=instance: (_install-config instance_name) (_switch-home instance_name)
+
+[script]
+_install-config instance_name:
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -48,28 +80,9 @@ apply instance_name=instance:
 
     limactl shell "$instance_name" -- sudo rm -rf /etc/nixos
     limactl shell "$instance_name" -- sudo cp -R "$guest_staging" /etc/nixos
-    limactl shell "$instance_name" -- sudo nixos-rebuild boot \
-      --flake "/etc/nixos#nix-dev"
-    cleanup
-    trap - EXIT
 
-    restart_vm() {
-      limactl shell "$instance_name" -- sync
-      limactl stop "$instance_name"
-      limactl edit "$instance_name" \
-        --set '.user.shell = "/run/current-system/sw/bin/fish"'
-      limactl start "$instance_name"
-    }
-
-    # The base image needs an initial boot into our configuration to get mise.
-    if ! limactl shell "$instance_name" -- sh -lc 'command -v mise >/dev/null'; then
-      restart_vm
-    fi
-
-    # Restart after upgrades so agents reconnect to the current installation.
-    just update-mise-tools "$instance_name"
-    restart_vm
-    echo "NixOS is ready. Enter it with: just shell $instance_name"
+_switch-home instance_name:
+    limactl shell "{{ instance_name }}" -- nix run /etc/nixos#home-manager -- switch --flake /etc/nixos
 
 # Install/upgrade mise tools according to version constraints, and remove tools
 # dropped from guest-mise.toml so their shims stop shadowing nixpkgs.

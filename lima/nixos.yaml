@@ -11,12 +11,8 @@ vmType: "krunkit"
 # krunkit cannot enforce `writable: false`: the guest can remount virtiofs
 # shares writable. So repos are not mounted; push them in over ssh
 # (`jj git push --remote lima`) and fetch changes back out
-# (`jj git fetch --remote lima`).
-mounts:
-# only bring starship config in for now
-- location: "~/.dotfiles/starship"
-  mountPoint: "/home/{{.User}}.guest/.dotfiles/starship"
-  writable: false
+# (`jj git fetch --remote lima`). Dotfiles come from home.nix.
+mounts: []
 
 ssh:
   localPort: 60022

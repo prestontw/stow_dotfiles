@@ -143,9 +143,27 @@ This require some integration points, so we usually `.enable` them instead of ad
 
 Search the [package list](https://search.nixos.org/packages) and the [options list](https://search.nixos.org/options) for package names and options to configure them if they require more integrations to function properly.
 
+### Dotfiles
+
+`home.nix` uses [Home Manager](https://github.com/nix-community/home-manager) to write my jj, Starship, Helix, and Atuin configs into the VM.
+They mirror the Stow packages in `~/.dotfiles` on the host (`jj/`, `starship/`, `helix/`, `atuin/`), which I keep in sync by hand.
+Search the [Home Manager options](https://home-manager-options.extranix.com/) to configure more programs.
+
+`just apply` activates `home.nix` along with the system configuration.
+To activate only `home.nix`, without restarting the VM, run `just home`.
+Inside the VM, `home-manager switch --flake /etc/nixos` activates whatever `just apply` or `just home` last copied there.
+
+If a file that `home.nix` writes already exists, activation stops and names it; move it aside and rerun.
+
+Home Manager writes its jj settings to `~/.config/jj/conf.d/`, so `~/.config/jj/config.toml` stays writable for trying settings with `jj config set --user`.
+On a new VM, run `touch ~/.config/jj/config.toml` first: without it, jj tries to write to Home Manager's read-only file instead.
+
+Home Manager runs standalone, as the Lima user, rather than as a NixOS module: the module would need the user declared in NixOS, but Lima creates it at boot.
+So `flake.nix` names the user (`preston`, after the host user) for Home Manager.
+
 ### Differences from the sample config
 
-- Rather than using home-manager, I rely on `stow` for a majority of my dotfile management, which is what I use in other environments.
+- Home Manager shares the NixOS configuration's flake and lock file, and only manages a few configs; on other machines I use `stow`.
 - `just` rather than setup shell scripts for provisioning and updates
 - Focuses on my user, name, and architecture rather than being more general purpose.
 - Only share specific directories (none by default) rather than giving access to all of my computer.
