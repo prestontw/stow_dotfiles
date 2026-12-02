@@ -7,15 +7,15 @@ Venus advertises the extension and strips its structs before they reach the
 host. Flat-shaded varyings then use the first vertex instead of the last.
 
 ---
- src/virtio/vulkan/vn_device.c          |  5 +++++
- src/virtio/vulkan/vn_physical_device.c | 18 ++++++++++++++++++
- 2 files changed, 23 insertions(+)
+ src/virtio/vulkan/vn_device.c          |    5 +++++
+ src/virtio/vulkan/vn_physical_device.c |   19 +++++++++++++++++++
+ 2 files changed, 24 insertions(+)
 
 diff --git a/src/virtio/vulkan/vn_device.c b/src/virtio/vulkan/vn_device.c
-index b0ee997..d5fed82 100644
+index 516a14c..51ee676 100644
 --- a/src/virtio/vulkan/vn_device.c
 +++ b/src/virtio/vulkan/vn_device.c
-@@ -370,6 +370,11 @@ vn_device_fix_create_info(const struct vn_device *dev,
+@@ -371,6 +371,11 @@ vn_device_fix_create_info(const struct vn_device *dev,
        block_exts[block_count++] = VK_EXT_PCI_BUS_INFO_EXTENSION_NAME;
     }
  
@@ -28,10 +28,18 @@ index b0ee997..d5fed82 100644
     assert(block_count <= ARRAY_SIZE(block_exts));
  
 diff --git a/src/virtio/vulkan/vn_physical_device.c b/src/virtio/vulkan/vn_physical_device.c
-index 58481c3..f4b0ce1 100644
+index 1eb8ff7..2839733 100644
 --- a/src/virtio/vulkan/vn_physical_device.c
 +++ b/src/virtio/vulkan/vn_physical_device.c
-@@ -427,6 +427,10 @@ vn_physical_device_init_features(struct vn_physical_device *physical_dev)
+@@ -15,6 +15,7 @@
+ #include "git_sha1.h"
+ #include "util/mesa-blake3.h"
+ #include "util/os_misc.h"
++#include "util/u_debug.h"
+ #include "vk_android.h"
+ #include "vk_common_entrypoints.h"
+ #include "vn_protocol_driver_device.h"
+@@ -444,6 +445,10 @@ vn_physical_device_init_features(struct vn_physical_device *physical_dev)
     struct vk_features *feats = &physical_dev->base.vk.supported_features;
     vk_set_physical_device_features(feats, &feats2);
  
@@ -42,7 +50,7 @@ index 58481c3..f4b0ce1 100644
     /* Enable features for extensions natively implemented in Venus driver.
      * See vn_physical_device_get_native_extensions.
      */
-@@ -1249,6 +1253,20 @@ vn_physical_device_get_native_extensions(
+@@ -1212,6 +1217,20 @@ vn_physical_device_get_native_extensions(
        renderer_exts->EXT_pci_bus_info;
  #endif /* VN_USE_WSI_PLATFORM */
  

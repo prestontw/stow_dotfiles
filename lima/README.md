@@ -1,6 +1,6 @@
 ## NixOS Lima config
 
-My NixOS lima config based on <https://github.com/nixos-lima/nixos-lima-config-sample/tree/e452960dc46fef34435b3b14279d88a7f460156e>.
+My NixOS lima config based on <https://github.com/nixos-lima/nixos-lima-config-sample/tree/8d444a2b5f9e44ef0918a39f9a2185e44923f066>.
 I want this config to be within my config/dotfiles directory, so I didn't fork their repo.
 Inspiration and information also comes from:
 
@@ -55,12 +55,13 @@ mounts:
 
 `packages.nix` patches Mesa's Venus driver with the files in `mesa/`, so the first `just apply` after a Mesa change builds Mesa from source in the VM.
 
-- `venus-blob-alignment.patch` rounds GPU memory to the host's 16K pages; without it `vulkaninfo` fails with `ERROR_OUT_OF_HOST_MEMORY`.
-  It is upstream from Mesa 26.3 (commit `4cf0989083d`), so drop it once nixpkgs ships that.
-- `venus-force-swapchain.patch` (`VN_FORCE_SWAPCHAIN=1`) advertises `VK_KHR_swapchain`, which ANGLE requires even when rendering offscreen.
-  Presenting to a window still does not work.
-- `venus-fake-provoking-vertex.patch` (`VN_FAKE_PROVOKING_VERTEX=1`) advertises `VK_EXT_provoking_vertex`, without which ANGLE won't offer the GLES 3.0 that Chromium needs.
+- `venus-blob-alignment.patch` rounds the host allocation behind each GPU memory blob up to the host's 16K pages.
+  Mesa 26.3 rounds the blob itself (commit `4cf0989083d`) but not the allocation, and the host never finishes mapping such a blob: Chromium's GPU process hangs in `virtio_gpu_vram_mmap`, and `ps` hangs with it.
+- `venus-fake-provoking-vertex.patch` (`VN_FAKE_PROVOKING_VERTEX=1`) advertises `VK_EXT_provoking_vertex`, which MoltenVK lacks and without which ANGLE won't offer the GLES 3.0 that Chromium needs.
   Flat-shaded varyings take the first vertex's value instead of the last's.
+
+Mesa 26.3 (NixOS 26.11) made an earlier swapchain patch unnecessary: Venus now advertises `VK_KHR_swapchain` without needing the host to import sync fds, which ANGLE requires even when rendering offscreen.
+The old `VN_FORCE_SWAPCHAIN=1` is now ignored.
 
 Launch Chromium with this environment and these flags, for example in a Playwright config:
 
@@ -72,7 +73,7 @@ launchOptions: {
     '--ignore-gpu-blocklist',
     '--disable-angle-features=enableMultisampledRenderToTexture',
   ],
-  env: { ...process.env, VN_FORCE_SWAPCHAIN: '1', VN_FAKE_PROVOKING_VERTEX: '1', VN_PERF: 'no_multi_ring' },
+  env: { ...process.env, VN_FAKE_PROVOKING_VERTEX: '1', VN_PERF: 'no_multi_ring' },
 },
 ```
 

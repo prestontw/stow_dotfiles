@@ -1,5 +1,5 @@
 # After editing this file, run `just apply` on the host.
-{ pkgs, pkgs-unstable, ... }:
+{ pkgs, ... }:
 {
   # Program modules below add their own packages; list other tools here.
   environment.systemPackages = with pkgs; [
@@ -11,8 +11,9 @@
     hyperfine
     jq
     just
-    # Use unstable mise for more up to date package lists.
-    pkgs-unstable.mise
+    # mise's bundled aqua registry must know the tools in guest-mise.toml;
+    # 2026.5 (NixOS 26.05) lacked antigravity-cli, 2026.10 (26.11) has it.
+    mise
     nil
     nixpkgs-fmt
     nodejs_24
@@ -27,12 +28,12 @@
   # Mesa, including the Venus Vulkan driver krunkit uses to reach the host GPU
   # and Zink for OpenGL on top of it.
   hardware.graphics.enable = true;
-  # Patched so Venus works on 16K-page hosts and Chromium's ANGLE can run on it;
-  # see "GPU-accelerated Chromium" in README.md. Mesa builds from source in the VM.
+  # Patched so Venus works on 16K-page hosts and Chromium's ANGLE can offer
+  # GLES 3.0 on MoltenVK; see "GPU-accelerated Chromium" in README.md.
+  # Mesa builds from source in the VM.
   hardware.graphics.package = pkgs.mesa.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
       ./mesa/venus-blob-alignment.patch
-      ./mesa/venus-force-swapchain.patch
       ./mesa/venus-fake-provoking-vertex.patch
     ];
   });

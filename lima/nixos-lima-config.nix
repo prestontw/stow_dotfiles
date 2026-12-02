@@ -69,10 +69,11 @@ in
   security.sudo.wheelNeedsPassword = false;
 
   # Remove these certificates based on https://emudhra.we-have-a-problem.com/.
-  # We can remove this when nixos updates new CA certs.
+  # We can remove this when nixos updates new CA certs. NixOS 26.11 already
+  # leaves out "emSign ECC Root CA - G3", and the build fails if we list a
+  # certificate that is not in the store.
   security.pki.caCertificateBlacklist = [
     "Comodo AAA Services root"
-    "emSign ECC Root CA - G3"
   ];
 
   # The Lima user already exists before this configuration is installed. Read
