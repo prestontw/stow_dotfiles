@@ -1,5 +1,5 @@
 # After editing this file, run `just apply` on the host.
-{ pkgs, ... }:
+{ pkgs, pkgs-mesa, ... }:
 {
   # Program modules below add their own packages; list other tools here.
   environment.systemPackages = with pkgs; [
@@ -30,12 +30,15 @@
   # Mesa, including the Venus Vulkan driver krunkit uses to reach the host GPU
   # and Zink for OpenGL on top of it.
   hardware.graphics.enable = true;
-  # Patched so Venus works on 16K-page hosts and Chromium's ANGLE can offer
-  # GLES 3.0 on MoltenVK; see "GPU-accelerated Chromium" in README.md.
+  # Mesa 26.1 from NixOS 26.05: krunkit loses the GPU under the per-submit
+  # fences that Venus uses from Mesa 26.3.
+  # Patched so Venus works on 16K-page hosts and Chromium's ANGLE can run on
+  # it; see "GPU-accelerated Chromium" in README.md.
   # Mesa builds from source in the VM.
-  hardware.graphics.package = pkgs.mesa.overrideAttrs (old: {
+  hardware.graphics.package = pkgs-mesa.mesa.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
       ./mesa/venus-blob-alignment.patch
+      ./mesa/venus-force-swapchain.patch
       ./mesa/venus-fake-provoking-vertex.patch
     ];
   });

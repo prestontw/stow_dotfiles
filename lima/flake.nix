@@ -4,6 +4,8 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    # Only for Mesa; see hardware.graphics.package in packages.nix.
+    nixpkgs-mesa.url = "github:NixOS/nixpkgs/nixos-26.05";
 
     nixos-lima = {
       url = "github:nixos-lima/nixos-lima/master";
@@ -22,6 +24,7 @@
   outputs =
     {
       nixpkgs,
+      nixpkgs-mesa,
       nixos-lima,
       home-manager,
       ...
@@ -34,6 +37,7 @@
     {
       nixosConfigurations.nix-dev = nixpkgs.lib.nixosSystem {
         inherit system;
+        specialArgs.pkgs-mesa = nixpkgs-mesa.legacyPackages.${system};
         modules = [
           nixos-lima.nixosModules.lima
           ./nixos-lima-config.nix

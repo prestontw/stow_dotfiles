@@ -53,15 +53,21 @@ mounts:
 
 ### GPU-accelerated Chromium
 
-`packages.nix` patches Mesa's Venus driver with the files in `mesa/`, so the first `just apply` after a Mesa change builds Mesa from source in the VM.
+`packages.nix` takes Mesa 26.1 from NixOS 26.05 and patches its Venus driver with the files in `mesa/`, so the first `just apply` after a Mesa change builds Mesa from source in the VM.
 
-- `venus-blob-alignment.patch` rounds the host allocation behind each GPU memory blob up to the host's 16K pages.
-  Mesa 26.3 rounds the blob itself (commit `4cf0989083d`) but not the allocation, and the host never finishes mapping such a blob: Chromium's GPU process hangs in `virtio_gpu_vram_mmap`, and `ps` hangs with it.
+- `venus-blob-alignment.patch` rounds GPU memory to the host's 16K pages; without it `vulkaninfo` fails with `ERROR_OUT_OF_HOST_MEMORY`.
+  Mesa 26.3 rounds blobs itself (commit `4cf0989083d`).
+- `venus-force-swapchain.patch` (`VN_FORCE_SWAPCHAIN=1`) advertises `VK_KHR_swapchain`, which ANGLE requires even when rendering offscreen.
+  Presenting to a window still does not work.
 - `venus-fake-provoking-vertex.patch` (`VN_FAKE_PROVOKING_VERTEX=1`) advertises `VK_EXT_provoking_vertex`, which MoltenVK lacks and without which ANGLE won't offer the GLES 3.0 that Chromium needs.
   Flat-shaded varyings take the first vertex's value instead of the last's.
 
-Mesa 26.3 (NixOS 26.11) made an earlier swapchain patch unnecessary: Venus now advertises `VK_KHR_swapchain` without needing the host to import sync fds, which ANGLE requires even when rendering offscreen.
-The old `VN_FORCE_SWAPCHAIN=1` is now ignored.
+Mesa stays on 26.1 because krunkit 1.3.2 (libkrun 1.19.8) loses the GPU under Mesa 26.3.
+From 26.3, Venus asks the host to signal a fence for each queue submission that has one.
+The Venus code in krunkit's virglrenderer fork then signals every pending fence on a queue as soon as the first one completes, before the GPU has finished their work.
+ANGLE frees Metal events the GPU is still using, Metal aborts the command buffer, and the device is lost.
+The host's GPU thread then waits forever, so Chromium's GPU process hangs in `virtio_gpu_vram_mmap`, and `ps` hangs with it.
+Once krunkit fixes this, drop the `nixpkgs-mesa` input; the change that moved to NixOS 26.11 has 26.3 versions of the patches.
 
 Launch Chromium with this environment and these flags, for example in a Playwright config:
 
@@ -73,7 +79,7 @@ launchOptions: {
     '--ignore-gpu-blocklist',
     '--disable-angle-features=enableMultisampledRenderToTexture',
   ],
-  env: { ...process.env, VN_FAKE_PROVOKING_VERTEX: '1', VN_PERF: 'no_multi_ring' },
+  env: { ...process.env, VN_FORCE_SWAPCHAIN: '1', VN_FAKE_PROVOKING_VERTEX: '1', VN_PERF: 'no_multi_ring' },
 },
 ```
 
