@@ -1,6 +1,6 @@
 set dotenv-load := false
 
-instance := env_var_or_default("LIMA_INSTANCE", "nix-dev")
+instance := env_var_or_default("LIMA_INSTANCE", "nix-dev-krun")
 guest_staging := "/tmp/nixos-lima-config"
 config_files := "flake.nix flake.lock home.nix nixos-lima-config.nix packages.nix mesa"
 
