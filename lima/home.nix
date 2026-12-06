@@ -14,6 +14,8 @@ in
   # Puts `home-manager` on PATH, e.g. for `home-manager switch --flake /etc/nixos`.
   programs.home-manager.enable = true;
 
+  services.rex.enable = true;
+
   # packages.nix installs jj, starship, and atuin system-wide, so write only
   # their config files rather than use Home Manager's modules for them.
 

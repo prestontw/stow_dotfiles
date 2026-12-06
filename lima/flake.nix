@@ -19,6 +19,11 @@
       url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -27,6 +32,7 @@
       nixpkgs-mesa,
       nixos-lima,
       home-manager,
+      rex,
       ...
     }:
     let
@@ -51,6 +57,7 @@
       homeConfigurations.${user} = home-manager.lib.homeManagerConfiguration {
         pkgs = nixpkgs.legacyPackages.${system};
         modules = [
+          rex.homeManagerModules.default
           {
             home.username = user;
             home.homeDirectory = "/home/${user}.guest";
