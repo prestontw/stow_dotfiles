@@ -102,15 +102,6 @@ _sync-mise-config instance_name:
 shell instance_name=instance project_dir="":
     limactl shell {{ if project_dir == "" { "" } else { "--workdir " + quote(project_dir) } }} {{ quote(instance_name) }}
 
-# Open Ghostty within a VM shell such that new windows and tabs all open at least within the same VM, and within the optional path as well.
-# 'ty' is short for 'tty' or 'ghostty'.
-@ty project_dir="" instance_name=instance:
-    open -na Ghostty --args \
-      --env="PATH=$PATH" \
-      --command={{ quote("just --justfile " + quote(justfile()) + " shell " + quote(instance_name) + " " + quote(project_dir)) }} \
-      --window-save-state=never \
-      --quit-after-last-window-closed=true
-
 # Edit an existing instance's Lima settings, then restart it.
 edit instance_name=instance:
     limactl stop "{{ instance_name }}"
